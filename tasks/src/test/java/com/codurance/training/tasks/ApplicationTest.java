@@ -14,30 +14,43 @@ import org.junit.jupiter.api.Test;
 
 class ApplicationTest {
 
-    private final PrintStream originalOut = System.out;
-    private final InputStream originalIn = System.in;
-    private ByteArrayOutputStream capturedOut;
+	private final PrintStream originalOut = System.out;
+	private final InputStream originalIn = System.in;
+	private ByteArrayOutputStream capturedOut;
 
-    @BeforeEach
-    void setUpStreams() {
-        capturedOut = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(capturedOut, true, StandardCharsets.UTF_8));
-    }
+	@BeforeEach
+	void setUpStreams() {
+		capturedOut = new ByteArrayOutputStream();
+		System.setOut(new PrintStream(capturedOut));
+	}
 
-    @AfterEach
-    void restoreStreams() {
-        System.setOut(originalOut);
-        System.setIn(originalIn);
-    }
+	@AfterEach
+	void restoreStreams() {
+		System.setOut(originalOut);
+		System.setIn(originalIn);
+	}
 
-    @Test
-    void showsHelpWhenStartedAndQuitExitsCleanly() {
-        String input = String.join("\n", "help", "quit") + "\n";
-        System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
+	@Test
+	void showsHelpWhenStartedAndQuitExitsCleanly() {
+		String input = String.join("\n", "help", "quit") + "\n";
+		System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
 
-        TaskList.main(new String[]{});
+		TaskList.main(new String[] {});
 
-        String output = capturedOut.toString(StandardCharsets.UTF_8);
-        assertTrue(output.contains("Commands:"));
-    }
+		String output = capturedOut.toString();
+		assertTrue(output.contains("Commands:"));
+	}
+
+	@Test
+	void showsHelpAndQuitsCleanly() {
+		String output = runSession("help", "quit");
+		assertTrue(output.contains("Commands:"));
+	}
+
+	public String runSession(String command1, String command2) {
+		String script = String.join("\n", command1, command2) + "\n";
+		System.setIn(new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));
+		TaskList.main(new String[] {});
+		return capturedOut.toString();
+	}
 }
