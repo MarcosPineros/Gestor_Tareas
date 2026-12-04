@@ -31,7 +31,7 @@ class ApplicationTest {
 	}
 
 	@Test
-	void showsHelpWhenStartedAndQuitExitsCleanly() {
+	void todoCorrecto() {
 		String input = String.join("\n", "help", "quit") + "\n";
 		System.setIn(new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
 
@@ -42,7 +42,7 @@ class ApplicationTest {
 	}
 
 	@Test
-	void showsHelpAndQuitsCleanly() {
+	void enseñaAyuda() {
 		String output = runSession("help", "quit");
 		assertTrue(output.contains("Commands:"));
 	}
