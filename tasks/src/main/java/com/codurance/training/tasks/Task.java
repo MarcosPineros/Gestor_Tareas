@@ -1,4 +1,3 @@
-
 package com.codurance.training.tasks;
 
 import java.time.LocalDate;
@@ -7,13 +6,13 @@ import java.util.Optional;
 
 public final class Task {
     private final TaskId id;
-    private final String project;
-    private final String description;
+    private final ProjectName project;
+    private final TaskDescription description;
     private final LocalDate createdDate;
     private boolean done;
     private Deadline deadline;
 
-    public Task(TaskId id, String project, String description, LocalDate createdDate) {
+    public Task(TaskId id, ProjectName project, TaskDescription description, LocalDate createdDate) {
         this.id = Objects.requireNonNull(id);
         this.project = Objects.requireNonNull(project);
         this.description = Objects.requireNonNull(description);
@@ -21,7 +20,8 @@ public final class Task {
         this.done = false;
     }
 
-    public void setDeadline(Deadline deadline) {
+    // Comandos CQS
+    public void assignDeadline(Deadline deadline) {
         this.deadline = Objects.requireNonNull(deadline);
     }
 
@@ -29,8 +29,17 @@ public final class Task {
         this.done = true;
     }
 
-    public boolean hasId(TaskId targetId) {
-        return this.id.equals(targetId);
+    public void markUndone() {
+        this.done = false;
+    }
+
+    // Consultas de dominio (sin exponer estado interno crudo)
+    public boolean hasId(TaskId candidate) {
+        return this.id.equals(candidate);
+    }
+
+    public boolean belongsTo(ProjectName candidateProject) {
+        return this.project.equals(candidateProject);
     }
 
     public boolean isPending() {
@@ -49,27 +58,19 @@ public final class Task {
         return createdDate;
     }
 
-    public String projectName() {
+    public ProjectName project() {
         return project;
     }
 
-    public String descriptionText() {
-        return description;
-    }
-
-    public boolean isDone() {
-        return done;
-    }
-    
-    public String getId() {
-        return id.getValue();
-    }
-
-    public String getDescription() {
-        return description;
-    }
-
-    public void setDone(boolean done) {
-        this.done = done;
+    // Conversión controlada a DTO puro de infraestructura (sin lógica)
+    public TaskDTO toDto() {
+        return new TaskDTO(
+            id.formatted(),
+            project.formatted(),
+            description.formatted(),
+            done,
+            createdDate.toString(),
+            deadline != null ? deadline.formatted() : null
+        );
     }
 }

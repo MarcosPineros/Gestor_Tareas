@@ -47,10 +47,10 @@ class ApplicationTest {
 		assertTrue(output.contains("Commands:"));
 	}
 
-	public String runSession(String command1, String command2) {
-		String script = String.join("\n", command1, command2) + "\n";
-		System.setIn(new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));
-		TaskList.main(new String[] {});
-		return capturedOut.toString();
-	}
+	public String runSession(String... commands) {
+        String script = String.join("\n", commands) + "\n";
+        System.setIn(new ByteArrayInputStream(script.getBytes(StandardCharsets.UTF_8)));
+        TaskList.main(new String[]{});
+        return capturedOut.toString(StandardCharsets.UTF_8);
+    }
 }

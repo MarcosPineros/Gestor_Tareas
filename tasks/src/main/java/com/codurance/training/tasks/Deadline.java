@@ -37,4 +37,9 @@ public final class Deadline {
 	public int hashCode() {
 		return Objects.hash(date);
 	}
+
+	public String formatted() {
+		// TODO Auto-generated method stub
+		return date.toString();
+	}
 }

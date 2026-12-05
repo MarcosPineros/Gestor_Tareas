@@ -36,4 +36,9 @@ public final class TaskId {
 	public String getValue() {
 		return this.value;
 	}
+
+	public String formatted() {
+		// TODO Auto-generated method stub
+		return value;
+	}
 }
