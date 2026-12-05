@@ -1,9 +1,19 @@
 package com.codurance.training.tasks;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.io.PrintWriter;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Objects;
+
+import com.condurance.training.console.CommandAction;
+import com.condurance.training.console.CommandInput;
+import com.condurance.training.console.ConsoleCommandInput;
+import com.condurance.training.console.ConsoleTaskOutput;
+import com.condurance.training.console.TaskOutput;
 
 public final class TaskList implements Runnable {
     private static final String QUIT = "quit";
@@ -147,9 +157,14 @@ public final class TaskList implements Runnable {
         output.printLine(String.format("    [%c] %s: %s", status, dto.id(), dto.description()));
     }
 
-	public static void main(String[] strings) {
-		TaskList t = new TaskList(null, null, null);
-		t.run();
-		
-	}
+    public static void main(String[] args) {
+        CommandInput input = new ConsoleCommandInput(
+            new BufferedReader(new InputStreamReader(System.in, java.nio.charset.StandardCharsets.UTF_8))
+        );
+        TaskOutput output = new ConsoleTaskOutput(
+            new PrintWriter(new OutputStreamWriter(System.out, java.nio.charset.StandardCharsets.UTF_8), true)
+        );
+        TaskBook taskBook = new TaskBook(java.time.Clock.systemDefaultZone());
+        new TaskList(input, output, taskBook).run();
+    }
 }

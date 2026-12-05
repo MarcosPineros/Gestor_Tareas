@@ -2,6 +2,9 @@ package com.codurance.training.tasks;
 
 import org.junit.jupiter.api.Test;
 
+import com.condurance.training.console.CommandInput;
+import com.condurance.training.console.TaskOutput;
+
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

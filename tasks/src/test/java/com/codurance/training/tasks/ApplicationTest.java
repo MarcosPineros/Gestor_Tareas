@@ -1,5 +1,6 @@
 package com.codurance.training.tasks;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayInputStream;
@@ -53,4 +54,36 @@ class ApplicationTest {
         TaskList.main(new String[]{});
         return capturedOut.toString(StandardCharsets.UTF_8);
     }
+	
+	@Test
+	void fullWorkflowWithCustomIdsDeadlinesTodayDeleteAndViews() {
+	    String output = runSession(
+	        "add task secrets T1 Eat more donuts",
+	        "add task secrets T2 Destroy all humans",
+	        "deadline T1 2026-12-05",
+	        "deadline T2 2026-12-05",
+	        "check T2",
+	        "today",
+	        "view by deadline",
+	        "view by date",
+	        "view by project",
+	        "delete T1",
+	        "today",
+	        "quit"
+	    );
+
+	    assertTrue(output.contains("[ ] T1: Eat more donuts"));
+	    assertFalse(output.contains(">     [x] T2: Destroy all humans\n> view by deadline"));
+	}
+
+	@Test
+	void rejectsInvalidIdWithSpacesOrSpecialCharactersFromCli() {
+	    String output = runSession(
+	        "add task secrets invalid id Description",
+	        "add task secrets bad-id! Description",
+	        "quit"
+	    );
+
+	    assertTrue(output.contains("Invalid ID"));
+	}
 }
