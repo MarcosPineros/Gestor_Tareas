@@ -1,146 +1,155 @@
 package com.codurance.training.tasks;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.PrintWriter;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
 
-public final class TaskList {
-	private static final String QUIT = "quit";
+public final class TaskList implements Runnable {
+    private static final String QUIT = "quit";
 
-	private final Map<String, List<Task>> tasks = new LinkedHashMap<>();
-	private final BufferedReader in;
-	private final PrintWriter out;
+    private final CommandInput input;
+    private final TaskOutput output;
+    private final TaskBook taskBook;
+    private final Map<String, CommandAction> commands;
+    private final Map<String, TaskViewStrategy> viewStrategies;
 
-	private long lastId = 0;
+    public TaskList(CommandInput input, TaskOutput output, TaskBook taskBook) {
+        this.input = Objects.requireNonNull(input);
+        this.output = Objects.requireNonNull(output);
+        this.taskBook = Objects.requireNonNull(taskBook);
 
-	public static void main(String[] args) {
-		new TaskList().run();
-	}
+        this.viewStrategies = Map.of(
+            "date", new ViewByDateStrategy(),
+            "deadline", new ViewByDeadlineStrategy(),
+            "project", new ViewByProjectStrategy()
+        );
 
-	public TaskList() {
-		this.in = new BufferedReader(new InputStreamReader(System.in));
-		this.out = new PrintWriter(System.out);
-	}
+        this.commands = Map.of(
+            "add", this::handleAdd,
+            "check", args -> handleCompletion(args, true),
+            "uncheck", args -> handleCompletion(args, false),
+            "deadline", this::handleDeadline,
+            "today", args -> handleToday(),
+            "delete", this::handleDelete,
+            "view", this::handleView,
+            "help", args -> handleHelp()
+        );
+    }
 
-	public void run() {
-		while (true) {
-			out.print("> ");
-			out.flush();
-			String command;
-			try {
-				command = in.readLine();
-			} catch (IOException e) {
-				throw new RuntimeException(e);
-			}
-			if (command.equals(QUIT)) {
-				break;
-			}
-			execute(command);
-		}
-	}
+    @Override
+    public void run() {
+        while (true) {
+            output.printPrompt();
+            String line = input.readLine();
+            if (line == null || QUIT.equals(line.trim())) {
+                break;
+            }
+            dispatch(line.trim());
+        }
+    }
 
-	private void execute(String commandLine) {
-		String[] commandRest = commandLine.split(" ", 2);
-		String command = commandRest[0];
-		switch (command) {
-		case "show":
-			show();
-			break;
-		case "add":
-			add(commandRest[1]);
-			break;
-		case "check":
-			check(commandRest[1]);
-			break;
-		case "uncheck":
-			uncheck(commandRest[1]);
-			break;
-		case "help":
-			help();
-			break;
-		default:
-			error(command);
-			break;
-		}
-	}
+    private void dispatch(String commandLine) {
+        if (commandLine.isEmpty()) {
+            return;
+        }
+        String[] parts = commandLine.split(" ", 2);
+        String commandName = parts[0];
+        String arguments = parts.length > 1 ? parts[1].trim() : "";
 
-	private void show() {
-		for (Map.Entry<String, List<Task>> project : tasks.entrySet()) {
-			out.println(project.getKey());
-			for (Task task : project.getValue()) {
-				out.printf("    [%c] %d: %s%n", (task.isDone() ? 'x' : ' '), task.getId(), task.getDescription());
-			}
-			out.println();
-		}
-	}
+        CommandAction action = commands.get(commandName);
+        if (action == null) {
+            output.printLine(String.format("I don't know what the command \"%s\" is.", commandName));
+            return;
+        }
 
-	private void add(String commandLine) {
-		String[] subcommandRest = commandLine.split(" ", 2);
-		String subcommand = subcommandRest[0];
-		if (subcommand.equals("project")) {
-			addProject(subcommandRest[1]);
-		} else if (subcommand.equals("task")) {
-			String[] projectTask = subcommandRest[1].split(" ", 2);
-			addTask(projectTask[0], projectTask[1]);
-		}
-	}
+        try {
+            action.execute(arguments);
+        } catch (IllegalArgumentException | NoSuchElementException ex) {
+            output.printLine(ex.getMessage());
+        }
+    }
 
-	private void addProject(String name) {
-		tasks.put(name, new ArrayList<Task>());
-	}
+    private void handleAdd(String arguments) {
+        // add project <project>  o  add task <project> <ID> <description>
+        String[] parts = arguments.split(" ", 4);
+        if (parts.length < 4 || !"task".equals(parts[0])) {
+            throw new IllegalArgumentException("Usage: add task <project> <ID> <description>");
+        }
+        taskBook.addTask(
+            new TaskId(parts[2]),
+            new ProjectName(parts[1]),
+            new TaskDescription(parts[3])
+        );
+    }
 
-	private void addTask(String project, String description) {
-		List<Task> projectTasks = tasks.get(project);
-		if (projectTasks == null) {
-			out.printf("Could not find a project with the name \"%s\".", project);
-			out.println();
-			return;
-		}
-		// projectTasks.add(new Task(nextId(), description, false));
-	}
+    private void handleCompletion(String rawId, boolean done) {
+        TaskId id = new TaskId(rawId);
+        if (done) {
+            taskBook.markTaskDone(id);
+        } else {
+            taskBook.markTaskUndone(id);
+        }
+    }
 
-	private void check(String idString) {
-		setDone(idString, true);
-	}
+    private void handleDeadline(String arguments) {
+        String[] parts = arguments.split(" ", 2);
+        if (parts.length < 2) {
+            throw new IllegalArgumentException("Usage: deadline <ID> <YYYY-MM-DD>");
+        }
+        taskBook.assignDeadline(new TaskId(parts[0]), new Deadline(parts[1]));
+    }
 
-	private void uncheck(String idString) {
-		setDone(idString, false);
-	}
+    private void handleToday() {
+        List<TaskDTO> dueToday = taskBook.findPendingDueToday();
+        dueToday.forEach(this::printTask);
+    }
 
-	private void setDone(String idString, boolean done) {
-		for (Map.Entry<String, List<Task>> project : tasks.entrySet()) {
-			for (Task task : project.getValue()) {
-				if (task.getId().equals(idString)) {
-					task.setDone(done);
-					return;
-				}
-			}
-		}
-		out.printf("Could not find a task with an ID of %d.", idString);
-		out.println();
-	}
+    private void handleDelete(String rawId) {
+        taskBook.deleteTask(new TaskId(rawId));
+    }
 
-	private void help() {
-		out.println("Commands:");
-		out.println("  show");
-		out.println("  add project <project name>");
-		out.println("  add task <project name> <task description>");
-		out.println("  check <task ID>");
-		out.println("  uncheck <task ID>");
-		out.println();
-	}
+    private void handleView(String arguments) {
+        String[] parts = arguments.split(" ", 2);
+        if (parts.length < 2 || !"by".equals(parts[0])) {
+            throw new IllegalArgumentException("Usage: view by <date|deadline|project>");
+        }
+        TaskViewStrategy strategy = viewStrategies.get(parts[1]);
+        if (strategy == null) {
+            throw new IllegalArgumentException("Unknown view mode: " + parts[1]);
+        }
+        renderGrouped(taskBook.renderWith(strategy));
+    }
 
-	private void error(String command) {
-		out.printf("I don't know what the command \"%s\" is.", command);
-		out.println();
-	}
+    private void handleHelp() {
+        output.printLine("Commands:");
+        output.printLine("  view by project");
+        output.printLine("  view by date");
+        output.printLine("  view by deadline");
+        output.printLine("  add task <project name> <task ID> <task description>");
+        output.printLine("  check <task ID>");
+        output.printLine("  uncheck <task ID>");
+        output.printLine("  deadline <task ID> <YYYY-MM-DD>");
+        output.printLine("  today");
+        output.printLine("  delete <task ID>");
+    }
 
-	private long nextId() {
-		return ++lastId;
+    private void renderGrouped(Map<String, List<TaskDTO>> grouped) {
+        grouped.forEach((header, items) -> {
+            output.printLine(header);
+            items.forEach(this::printTask);
+            output.printLine("");
+        });
+    }
+
+    private void printTask(TaskDTO dto) {
+        char status = dto.done() ? 'x' : ' ';
+        output.printLine(String.format("    [%c] %s: %s", status, dto.id(), dto.description()));
+    }
+
+	public static void main(String[] strings) {
+		TaskList t = new TaskList(null, null, null);
+		t.run();
+		
 	}
 }

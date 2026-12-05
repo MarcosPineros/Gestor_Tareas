@@ -19,7 +19,6 @@ public final class TaskBook {
         this.clock = Objects.requireNonNull(clock);
     }
 
-    // Comando: crea una tarea con Value Objects del dominio
     public void addTask(TaskId id, ProjectName project, TaskDescription description) {
         TaskId validId = Objects.requireNonNull(id);
         ProjectName validProject = Objects.requireNonNull(project);
@@ -57,7 +56,6 @@ public final class TaskBook {
         }
     }
 
-    // Consulta: tareas pendientes con fecha límite hoy
     public List<TaskDTO> findPendingDueToday() {
         LocalDate today = LocalDate.now(clock);
         return tasks.stream()
@@ -66,14 +64,12 @@ public final class TaskBook {
             .toList();
     }
 
-    // Consulta: ordenadas por fecha de creación
     public List<Task> listByCreationDate() {
         return tasks.stream()
             .sorted(Comparator.comparing(Task::createdDate))
             .toList();
     }
 
-    // Consulta: agrupadas por proyecto
     public Map<ProjectName, List<Task>> groupByProject() {
         return tasks.stream()
             .collect(Collectors.groupingBy(
@@ -88,5 +84,9 @@ public final class TaskBook {
             .filter(task -> task.hasId(id))
             .findFirst()
             .orElseThrow(() -> new NoSuchElementException("Task not found."));
+    }
+    
+    public Map<String, List<TaskDTO>> renderWith(TaskViewStrategy strategy) {
+        return Objects.requireNonNull(strategy).organize(List.copyOf(tasks));
     }
 }

@@ -20,7 +20,6 @@ public final class Task {
         this.done = false;
     }
 
-    // Comandos CQS
     public void assignDeadline(Deadline deadline) {
         this.deadline = Objects.requireNonNull(deadline);
     }
@@ -33,7 +32,6 @@ public final class Task {
         this.done = false;
     }
 
-    // Consultas de dominio (sin exponer estado interno crudo)
     public boolean hasId(TaskId candidate) {
         return this.id.equals(candidate);
     }
@@ -62,7 +60,6 @@ public final class Task {
         return project;
     }
 
-    // Conversión controlada a DTO puro de infraestructura (sin lógica)
     public TaskDTO toDto() {
         return new TaskDTO(
             id.formatted(),
